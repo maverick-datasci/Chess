@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Storybook Chess Tutor</title>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css">
+    
+    <style>
+        /* CSS Variables - Default Storybook Theme */
+        :root {
+            --navy: #1B263B;
+            --gold: #F4A261;
+            --forest: #2A9D8F;
+            --chalk: #F8EDEB;
+            --parchment: #FAE1DF;
+            --danger: #E76F51;
+            --highlight: rgba(42, 157, 143, 0.6);
+            --bg-pattern: url('data:image/svg+xml;utf8,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><g fill="%23e8ccca" fill-opacity="0.4"><circle cx="10" cy="10" r="2"/><circle cx="60" cy="40" r="3"/><circle cx="30" cy="80" r="1.5"/></g></svg>');
+        }
+
+        /* Dinosaur Theme Overrides */
+        body.theme-dinosaur {
+            --navy: #1B4332;
+            --gold: #52B788;
+            --forest: #081C15;
+            --chalk: #D8F3DC;
+            --parchment: #B7E4C7;
+            --danger: #D90429;
+            --bg-pattern: url('data:image/svg+xml;utf8,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><g fill="%2395d5b2" fill-opacity="0.4"><path d="M10,10 Q15,5 20,10 Q15,15 10,10" /><path d="M60,50 Q65,45 70,50 Q65,55 60,50" /></g></svg>');
+        }
+
+        /* Unicorn Theme Overrides */
+        body.theme-unicorn {
+            --navy: #4A0E4E;
+            --gold: #F72585;
+            --forest: #7209B7;
+            --chalk: #FDF0D5;
+            --parchment: #FDE2E4;
+            --danger: #FF4D6D;
+            --bg-pattern: url('data:image/svg+xml;utf8,<svg width="100" height="100" xmlns="http://www.w3.org/2000/svg"><g fill="%23fbc4ab" fill-opacity="0.5"><polygon points="10,0 12,8 20,10 12,12 10,20 8,12 0,10 8,8" /><polygon points="60,40 61,45 66,46 61,47 60,52 59,47 54,46 59,45" /></g></svg>');
+        }
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Nunito', sans-serif;
+            background-color: var(--parchment);
+            background-image: var(--bg-pattern);
+            color: var(--navy);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            transition: background-color 0.5s;
+        }
+
+        h1, h2, h3, button, select, .tutor-text {
+            font-family: 'Fredoka One', cursive;
+            margin: 0;
+        }
+
+        header {
+            width: 100%;
+            padding: 15px 20px;
+            background-color: var(--navy);
+            color: var(--chalk);
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            border-bottom: 5px solid var(--gold);
+            transition: background-color 0.5s, border-color 0.5s;
+        }
+
+        .header-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        button, select {
+            background-color: var(--gold);
+            color: var(--navy);
+            border: 3px solid rgba(0,0,0,0.2);
+            border-radius: 15px;
+            padding: 10px 15px;
+            font-size: 1.1rem;
+            cursor: pointer;
+            min-height: 48px;
+            min-width: 48px;
+            transition: transform 0.1s, filter 0.2s, background-color 0.5s;
+            box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+        }
+
+        button:active {
+            transform: translateY(4px);
+            box-shadow: 0 0 0 rgba(0,0,0,0.2);
+        }
+
+        button.primary {
+            background-color: var(--forest);
+            color: var(--chalk);
+            box-shadow: 0 4px 0 rgba(0,0,0,0.3);
+        }
+
+        button.danger {
+            background-color: var(--danger);
+            color: white;
+        }
+
+        .main-layout {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1200px;
+            padding: 20px;
+            gap: 20px;
+            flex: 1;
+        }
+
+        @media(min-width: 900px) {
+            .main-layout {
+                flex-direction: row;
+                align-items: flex-start;
+            }
+        }
+
+        .board-container {
+            flex: 2;
+            min-width: 60%;
+            background: var(--chalk);
+            padding: 15px;
+            border-radius: 20px;
+            border: 5px solid var(--navy);
+            box-shadow: 0 10px 20px rgba(0,0,0,0.15);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: background-color 0.5s, border-color 0.5s;
+        }
+
+        .player-info {
+            display: flex;
+            justify-content: space-between;
+            font-size: 1.5rem;
+            font-weight: bold;
+            padding: 5px 10px;
+        }
+
+        #board {
+            width: 100%;
+            touch-action: none; /* Prevents scrolling while dragging pieces */
+            border: 4px solid var(--navy);
+            border-radius: 5px;
+        }
+
+        /* Tap-to-move highlights */
+        .legal-move-dot {
+            position: absolute;
+            width: 40%;
+            height: 40%;
+            background-color: var(--highlight);
+            border-radius: 50%;
+            top: 30%;
+            left: 30%;
+            pointer-events: none;
+            z-index: 2;
+        }
+        
+        .highlight-selected {
+            background-color: rgba(244, 162, 97, 0.5) !important;
+        }
+
+        .sidebar {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            min-width: 300px;
+        }
+
+        .tutor-panel {
+            background: var(--chalk);
+            border: 5px solid var(--navy);
+            border-radius: 25px;
+            padding: 20px;
+            position: relative;
+            box-shadow: 0 8px 0 var(--navy);
+            transition: background-color 0.3s, border-color 0.5s, box-shadow 0.5s;
+        }
+
+        .tutor-info { background-color: var(--chalk); border-color: var(--navy); }
+        .tutor-warning { background-color: #FFE8A1; border-color: var(--gold); box-shadow: 0 8px 0 var(--gold); }
+        .tutor-opportunity { background-color: #D4F1F4; border-color: var(--forest); box-shadow: 0 8px 0 var(--forest); }
+        .tutor-danger { background-color: #FFD6D6; border-color: var(--danger); box-shadow: 0 8px 0 var(--danger); }
+
+        .mascot-container {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 15px;
+        }
+
+        /* SVG Mascots Wrapper */
+        .mascot-svg {
+            width: 64px;
+            height: 64px;
+            flex-shrink: 0;
+            filter: drop-shadow(0 4px 2px rgba(0,0,0,0.2));
+            transform-origin: bottom center;
+        }
+
+        .mascot-svg svg {
+            width: 100%;
+            height: 100%;
+            display: none; /* Toggled by JS */
+        }
+
+        body:not(.theme-dinosaur):not(.theme-unicorn) #svg-owl { display: block; }
+        body.theme-dinosaur #svg-dino { display: block; }
+        body.theme-unicorn #svg-unicorn { display: block; }
+
+        @keyframes wiggle {
+            0% { transform: rotate(0deg); }
+            25% { transform: rotate(-15deg) translateY(-5px); }
+            50% { transform: rotate(15deg) translateY(-5px); }
+            75% { transform: rotate(-10deg); }
+            100% { transform: rotate(0deg); }
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        @keyframes flashCapture {
+            0% { background-color: var(--gold); opacity: 0.8; }
+            100% { background-color: transparent; }
+        }
+
+        .owl-animate { animation: wiggle 0.6s ease-in-out; }
+        .owl-bounce { animation: bounce 0.5s ease-in-out infinite; }
+        .flash-square { animation: flashCapture 0.5s ease-out; }
+
+        .tutor-text {
+            font-size: 1.2rem;
+            line-height: 1.4;
+            color: var(--navy);
+        }
+
+        .tutor-actions {
+            margin-top: 15px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            display: none;
+            flex-wrap: wrap;
+        }
+
+        .puzzle-panel {
+            background: var(--navy);
+            color: var(--chalk);
+            padding: 20px;
+            border-radius: 20px;
+            border: 5px solid var(--gold);
+            display: none;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(27, 38, 59, 0.9);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .overlay h1 { font-size: 3rem; color: var(--gold); margin-bottom: 20px; }
+        
+        .confetti {
+            position: absolute;
+            width: 10px; height: 10px;
+            background-color: var(--gold);
+            animation: fall linear forwards;
+        }
+        @keyframes fall {
+            to { transform: translateY(100vh) rotate(360deg); }
+        }
+
+        .offline-banner {
+            background: var(--danger);
+            color: white;
+            padding: 10px;
+            text-align: center;
+            font-family: 'Fredoka One', cursive;
+            display: none;
+            width: 100%;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="offline-banner" id="offline-banner">
+        📶 It looks like you're offline. Please connect to the internet for your first visit to load the chess engine!
+    </div>
+
+    <header>
+        <h1 id="main-title">🏰 Storybook Chess</h1>
+        <div class="header-controls">
+            <select id="theme-select" aria-label="Select Theme" onchange="changeTheme()">
+                <option value="storybook">🦉 Storybook Theme</option>
+                <option value="dinosaur">🦖 Dinosaur Theme</option>
+                <option value="unicorn">🦄 Unicorn Theme</option>
+            </select>
+            <div id="stars-display" style="font-size: 1.3rem; margin: 0 10px;" aria-label="Stars Earned">🌟 0</div>
+            <button onclick="requestNewGame()">New Game</button>
+            <button id="toggle-mode-btn" onclick="toggleMode()">Play Puzzles</button>
+        </div>
+    </header>
+
+    <main class="main-layout">
+        <div class="board-container">
+            <div class="player-info" id="computer-info">
+                <span>🤖 Computer</span>
+                <span id="computer-material"></span>
+            </div>
+            
+            <div id="board"></div>
+            
+            <div class="player-info" id="player-info">
+                <span>🧒 You</span>
+                <span id="player-material"></span>
+            </div>
+        </div>
+
+        <div class="sidebar">
+            <div class="puzzle-panel" id="puzzle-panel">
+                <h2>🧩 Puzzle Time!</h2>
+                <p id="puzzle-goal" style="font-size: 1.2rem; margin: 10px 0;">Goal goes here.</p>
+                <button onclick="providePuzzleHint()">Give me a hint!</button>
+            </div>
+
+            <div class="tutor-panel tutor-info" id="tutor-panel">
+                <div class="mascot-container">
+                    <div class="mascot-svg" id="mascot-svg">
+                        <svg id="svg-owl" viewBox="0 0 100 100">
+                            <circle cx="50" cy="50" r="45" fill="#8B5A2B"/>
+                            <circle cx="50" cy="50" r="40" fill="#A0522D"/>
+                            <circle cx="30" cy="40" r="15" fill="white"/><circle cx="30" cy="40" r="6" fill="#1B263B"/>
+                            <circle cx="70" cy="40" r="15" fill="white"/><circle cx="70" cy="40" r="6" fill="#1B263B"/>
+                            <polygon points="45,55 55,55 50,70" fill="#F4A261"/>
+                        </svg>
+                        <svg id="svg-dino" viewBox="0 0 100 100">
+                            <path d="M20,90 L20,40 Q20,20 40,20 L70,20 Q80,20 80,30 L80,50 L60,50 L60,90 Z" fill="#52B788"/>
+                            <circle cx="65" cy="30" r="4" fill="#081C15"/>
+                            <path d="M75,40 L85,40" stroke="#081C15" stroke-width="3"/>
+                            <polygon points="20,40 10,60 20,60" fill="#52B788"/>
+                        </svg>
+                        <svg id="svg-unicorn" viewBox="0 0 100 100">
+                            <path d="M30,90 L30,50 Q30,30 50,30 L80,30 Q90,30 90,45 L70,45 L70,90 Z" fill="#ffffff"/>
+                            <polygon points="55,30 65,5 75,30" fill="#F72585"/>
+                            <circle cx="75" cy="38" r="4" fill="#4A0E4E"/>
+                            <path d="M30,50 Q20,60 20,80" stroke="#7209B7" stroke-width="8" fill="none"/>
+                        </svg>
+                    </div>
+                    <div class="tutor-text" id="tutor-text">
+                        Welcome! Move a white piece to begin our adventure.
+                    </div>
+                </div>
+                <div class="tutor-actions" id="tutor-actions">
+                    <button class="primary" id="tutor-btn-yes">Yes</button>
+                    <button id="tutor-btn-no">No</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <div class="overlay" id="end-overlay">
+        <h1 id="end-title">You Won!</h1>
+        <p id="end-message" style="font-size: 1.5rem; margin-bottom: 30px;">Amazing job playing chess today.</p>
+        <button class="primary" onclick="forceResetGame()" style="font-size: 1.5rem; padding: 15px 30px;">Play Again</button>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+
+    <script>
+        /**
+         * PEDAGOGICAL ARCHITECTURE:
+         * Intercepts dangerous moves with plain-English warnings, preserving agency.
+         * Enforces ELO 400-600 imperfect opponent.
+         * Now supports explicit tap-to-move for robust tablet/mobile interaction.
+         */
+
+        // --- GLOBAL STATE ---
+        let board = null;
+        let game = null;
+        let isPuzzleMode = false;
+        let currentPuzzleIndex = 0;
+        let stars = 0;
+        let movesWithoutTactics = 0;
+        
+        let pendingMove = null; // Stores move awaiting confirmation
+        let tapSourceSquare = null; // Stores currently selected square for tap-to-move
+        let isComputerThinking = false;
+
+        const PIECE_VALUES = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+        const EMOJI_MAP = { p: '♟', n: '♞', b: '♝', r: '♜', q: '♛' };
+
+        // Theme Configuration
+        const THEMES = {
+            storybook: { emoji: '🦉', greeting: 'Hoot hoot!', title: '🏰 Storybook Chess' },
+            dinosaur: { emoji: '🦖', greeting: 'Roar!', title: '🌋 Dinosaur Chess' },
+            unicorn: { emoji: '🦄', greeting: 'Sparkle!', title: '✨ Unicorn Chess' }
+        };
+        let currentTheme = 'storybook';
+
+        const MICRO_LESSONS = [
+            "Try to move your pieces to the middle of the board. The middle is like the top of a hill!",
+            "Don't forget to bring your Knights and Bishops out to play early in the game.",
+            "Keep your King safe! A safe King is a happy King.",
+            "Try not to move the same piece too many times at the start. Let everyone have a turn!",
+            "Rooks love open spaces. If a line has no Pawns, that's a great place for a Rook.",
+            "Always check what piece your opponent just moved. What are they trying to do?"
+        ];
+        let lessonIndex = 0;
+
+        const PUZZLES = [
+            { fen: '6k1/5ppp/8/8/8/8/8/R5K1 w - - 0 1', goal: "Can you checkmate the King in ONE move?", moves: ['a1a8'], hint: "a1", success: "Amazing! That's a back-rank checkmate!" },
+            { fen: '3k4/8/3K4/8/8/8/8/2Q5 w - - 0 1', goal: "Use your Queen to checkmate the King in ONE move!", moves: ['c1c7'], hint: "c1", success: "Perfect! The King has nowhere to run!" },
+            { fen: '8/3q4/8/8/3R4/8/8/3K4 w - - 0 1', goal: "The Black Queen has no friends protecting her! Can you capture it?", moves: ['d4d7'], hint: "d4", success: "Yummy! You ate the Queen!" },
+            { fen: 'k7/P7/1K6/8/8/8/8/6B1 w - - 0 1', goal: "Can you checkmate the King in ONE move?", moves: ['g1h2'], hint: "g1", success: "Beautiful! Your Bishop is so powerful!" }
+        ];
+
+        // --- INITIALISATION ---
+        $(document).ready(function() {
+            if (typeof Chess === 'undefined' || typeof Chessboard === 'undefined') {
+                document.getElementById('offline-banner').style.display = 'block';
+                return;
+            }
+
+            game = new Chess();
+            
+            const config = {
+                draggable: true,
+                position: 'start',
+                onDragStart: onDragStart,
+                onDrop: onDrop,
+                onSnapEnd: onSnapEnd,
+                pieceTheme: 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png'
+            };
+            
+            board = Chessboard('board', config);
+            $(window).resize(board.resize);
+            
+            setupTapToMove();
+            updateStatus();
+            greetPlayer();
+        });
+
+        // --- THEME ENGINE ---
+        function changeTheme() {
+            const select = document.getElementById('theme-select');
+            currentTheme = select.value;
+            
+            // Update Body Class
+            document.body.className = `theme-${currentTheme}`;
+            
+            // Update Title
+            document.getElementById('main-title').textContent = THEMES[currentTheme].title;
+            
+            greetPlayer();
+        }
+
+        function greetPlayer() {
+            const config = THEMES[currentTheme];
+            displayTutorMessage(`${config.emoji} ${config.greeting} Welcome to the game! Move a white piece to begin.`, 'info');
+        }
+
+        // --- CORE BOARD INTERACTION (DRAG & DROP + TAP TO MOVE) ---
+
+        function onDragStart(source, piece, position, orientation) {
+            if (game.game_over() || pendingMove !== null || isComputerThinking) return false;
+            if (piece.search(/^b/) !== -1) return false;
+            if (isPuzzleMode && game.turn() !== 'w') return false;
+
+            // Clear any tap-to-move highlights if they start dragging instead
+            tapSourceSquare = null;
+            removeHighlights();
+            highlightLegalMoves(source);
+        }
+
+        function onDrop(source, target) {
+            removeHighlights();
+            return processPlayerMove(source, target);
+        }
+
+        function onSnapEnd() {
+            board.position(game.fen());
+        }
+
+        /**
+         * Attaches click listeners to board squares to support explicit mobile tapping.
+         * Click A (select piece) -> Click B (destination).
+         */
+        function setupTapToMove() {
+            $('#board').on('click touchstart', '.square-55d63', function(e) {
+                if (game.game_over() || pendingMove !== null || isComputerThinking) return;
+                
+                // Prevent duplicate firing from touch/click overlap
+                if(e.type === 'touchstart') e.preventDefault(); 
+
+                const square = $(this).attr('data-square');
+                const piece = game.get(square);
+
+                if (tapSourceSquare === null) {
+                    // First click: selecting a piece
+                    if (piece && piece.color === 'w') {
+                        tapSourceSquare = square;
+                        highlightLegalMoves(square);
+                        $(this).addClass('highlight-selected');
+                    }
+                } else {
+                    // Second click
+                    if (tapSourceSquare === square) {
+                        // Clicked same square to deselect
+                        tapSourceSquare = null;
+                        removeHighlights();
+                    } else if (piece && piece.color === 'w') {
+                        // Switched to another friendly piece
+                        tapSourceSquare = square;
+                        highlightLegalMoves(square);
+                        $('.square-55d63').removeClass('highlight-selected');
+                        $(this).addClass('highlight-selected');
+                    } else {
+                        // Attempting to move to target square
+                        const result = processPlayerMove(tapSourceSquare, square);
+                        
+                        // Clear selection state regardless of outcome
+                        tapSourceSquare = null;
+                        removeHighlights();
+                        
+                        if (result !== 'snapback') {
+                            board.position(game.fen());
+                        }
+                    }
+                }
+            });
+        }
+
+        /**
+         * Unified logic for handling a move attempt, from either drag-drop or tap-tap.
+         * Returns 'snapback' if move should be rejected visually.
+         */
+        function processPlayerMove(source, target) {
+            const moveObj = { from: source, to: target, promotion: 'q' };
+            const testGame = new Chess(game.fen());
+            const move = testGame.move(moveObj);
+
+            if (move === null) {
+                // Illegal move
+                const emoji = THEMES[currentTheme].emoji;
+                displayTutorMessage(`${emoji} Oops! You can't do that move. It might put your King in danger!`, 'danger');
+                return 'snapback';
+            }
+
+            if (isPuzzleMode) {
+                const moveStr = source + target;
+                const currentPuzzle = PUZZLES[currentPuzzleIndex];
+                if (currentPuzzle.moves.includes(moveStr) || currentPuzzle.moves.includes(moveStr+'q')) {
+                    game.move(moveObj);
+                    handlePuzzleSuccess(currentPuzzle.success);
+                    return 'success';
+                } else {
+                    const emoji = THEMES[currentTheme].emoji;
+                    displayTutorMessage(`${emoji} Hmm, that's not quite the solution. Try looking for a better move!`, 'warning');
+                    return 'snapback';
+                }
+            }
+
+            // Free Play Safety Analysis (hanging piece check)
+            const isHanging = isSquareAttacked(testGame, target, 'b');
+
+            if (isHanging) {
+                pendingMove = moveObj;
+                const emoji = THEMES[currentTheme].emoji;
+                const greeting = THEMES[currentTheme].greeting;
+                const pieceName = getFriendlyPieceName(move.piece);
+                
+                displayTutorConfirmation(
+                    `${emoji} ${greeting} Watch out! If you move your ${pieceName} there, an enemy piece can eat it. Are you sure?`,
+                    'warning',
+                    () => { commitChildMove(pendingMove); pendingMove = null; },
+                    () => { pendingMove = null; displayTutorMessage(`${emoji} Good choice! Let's find a safer move.`, 'info'); },
+                    "Yes, I'm sure!",
+                    "No, change move"
+                );
+                return 'snapback'; // Revert visually while waiting for UI confirmation
+            }
+
+            commitChildMove(moveObj);
+            return 'success';
+        }
+
+        function commitChildMove(moveObj) {
+            const move = game.move(moveObj);
+            hideTutorConfirmation();
+            
+            if (move.promotion) {
+                const emoji = THEMES[currentTheme].emoji;
+                displayTutorMessage(`🎊 Magic! Your Pawn became a Queen!`, 'opportunity');
+                triggerConfetti();
+            } else {
+                movesWithoutTactics++;
+                if (move.captured) movesWithoutTactics = 0;
+            }
+
+            board.position(game.fen());
+            updateStatus();
+
+            if (!checkGameEndState()) {
+                isComputerThinking = true;
+                const delay = 600 + Math.random() * 600;
+                setTimeout(executeComputerTurn, delay);
+            }
+        }
+
+        // --- OPPONENT AI (ELO ~500) ---
+        function executeComputerTurn() {
+            if (game.game_over()) return;
+
+            let legalMoves = game.moves({ verbose: true })
+                .filter(m => m.flags !== 'k' && m.flags !== 'q') // No castling
+                .filter(m => !m.flags.includes('e')); // No en passant
+
+            if (legalMoves.length === 0) {
+                isComputerThinking = false;
+                return;
+            }
+
+            let chosenMove = null;
+            const roll = Math.random();
+            const captures = legalMoves.filter(m => m.captured);
+
+            if (roll < 0.50 || captures.length === 0) {
+                chosenMove = legalMoves[Math.floor(Math.random() * legalMoves.length)];
+            } else if (roll < 0.80) {
+                chosenMove = captures[Math.floor(Math.random() * captures.length)];
+            } else {
+                captures.sort((a, b) => PIECE_VALUES[b.captured] - PIECE_VALUES[a.captured]);
+                chosenMove = captures[0];
+            }
+
+            game.move(chosenMove);
+            board.position(game.fen());
+            isComputerThinking = false;
+            
+            if (chosenMove.captured) {
+                const squareEl = document.querySelector(`.square-${chosenMove.to}`);
+                if(squareEl) {
+                    squareEl.classList.add('flash-square');
+                    setTimeout(() => squareEl.classList.remove('flash-square'), 500);
+                }
+            }
+
+            updateStatus();
+
+            if (!checkGameEndState()) {
+                checkComputerBlunders();
+            }
+        }
+
+        function isSquareAttacked(testGameInstance, square, attackingColor) {
+            const moves = testGameInstance.moves({ verbose: true });
+            return moves.some(m => m.to === square);
+        }
+
+        function checkComputerBlunders() {
+            movesWithoutTactics++;
+            const b = game.board();
+            let foundBlunder = false;
+            const emoji = THEMES[currentTheme].emoji;
+
+            for (let row = 0; row < 8; row++) {
+                for (let col = 0; col < 8; col++) {
+                    const square = b[row][col];
+                    if (!square || square.color !== 'b') continue;
+
+                    const algebraic = String.fromCharCode(97 + col) + (8 - row);
+                    const value = PIECE_VALUES[square.type] || 0;
+
+                    if (value >= 3) {
+                        const childMoves = game.moves({ verbose: true });
+                        const canCapture = childMoves.some(m => m.to === algebraic);
+
+                        if (canCapture) {
+                            const tempGame = new Chess(game.fen());
+                            tempGame.remove(algebraic);
+                            const fenParts = tempGame.fen().split(' ');
+                            fenParts[1] = 'b';
+                            tempGame.load(fenParts.join(' '));
+                            
+                            const defended = tempGame.moves({ verbose: true }).some(m => m.to === algebraic);
+
+                            if (!defended) {
+                                const pieceName = getFriendlyPieceName(square.type);
+                                displayTutorMessage(
+                                    `${emoji} Psst! The computer's ${pieceName} has no friends protecting it right now. See if you can capture it!`,
+                                    'opportunity'
+                                );
+                                foundBlunder = true;
+                                movesWithoutTactics = 0;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (foundBlunder) break;
+            }
+
+            if (!foundBlunder && movesWithoutTactics >= 5) {
+                displayTutorMessage(`${emoji} ${MICRO_LESSONS[lessonIndex]}`, 'info');
+                lessonIndex = (lessonIndex + 1) % MICRO_LESSONS.length;
+                movesWithoutTactics = 0;
+            }
+        }
+
+        // --- UI & FEEDBACK ---
+        function displayTutorMessage(msg, type = 'info') {
+            const panel = document.getElementById('tutor-panel');
+            const text = document.getElementById('tutor-text');
+            const mascot = document.getElementById('mascot-svg');
+
+            text.textContent = msg;
+            panel.className = `tutor-panel tutor-${type}`;
+            
+            hideTutorConfirmation();
+
+            mascot.classList.remove('owl-animate');
+            void mascot.offsetWidth; // trigger reflow
+            mascot.classList.add('owl-animate');
+        }
+
+        function displayTutorConfirmation(msg, type, onYes, onNo, yesText="Yes", noText="No") {
+            displayTutorMessage(msg, type);
+            const actions = document.getElementById('tutor-actions');
+            actions.style.display = 'flex';
+            
+            const btnYes = document.getElementById('tutor-btn-yes');
+            const btnNo = document.getElementById('tutor-btn-no');
+
+            btnYes.textContent = yesText;
+            btnNo.textContent = noText;
+
+            // Remove old listeners by cloning
+            const newBtnYes = btnYes.cloneNode(true);
+            const newBtnNo = btnNo.cloneNode(true);
+            btnYes.parentNode.replaceChild(newBtnYes, btnYes);
+            btnNo.parentNode.replaceChild(newBtnNo, btnNo);
+
+            newBtnYes.addEventListener('click', () => { hideTutorConfirmation(); onYes(); });
+            newBtnNo.addEventListener('click', () => { hideTutorConfirmation(); onNo(); });
+        }
+
+        function hideTutorConfirmation() {
+            document.getElementById('tutor-actions').style.display = 'none';
+        }
+
+        function highlightLegalMoves(square) {
+            removeHighlights();
+            const moves = game.moves({ square: square, verbose: true });
+            moves.forEach(move => {
+                const squareEl = document.querySelector(`.square-${move.to}`);
+                if (squareEl) {
+                    const dot = document.createElement('div');
+                    dot.className = 'legal-move-dot';
+                    squareEl.appendChild(dot);
+                }
+            });
+        }
+
+        function removeHighlights() {
+            document.querySelectorAll('.legal-move-dot').forEach(el => el.remove());
+            $('.square-55d63').removeClass('highlight-selected');
+        }
+
+        function updateStatus() {
+            let whitePieces = [];
+            let blackPieces = [];
+            
+            const b = game.board();
+            for (let r=0; r<8; r++) {
+                for (let c=0; c<8; c++) {
+                    if (b[r][c]) {
+                        if (b[r][c].color === 'w') whitePieces.push(b[r][c].type);
+                        else blackPieces.push(b[r][c].type);
+                    }
+                }
+            }
+
+            document.getElementById('player-material').textContent = getMaterialString(whitePieces);
+            document.getElementById('computer-material').textContent = getMaterialString(blackPieces);
+        }
+
+        function getMaterialString(piecesArray) {
+            piecesArray.sort((a,b) => PIECE_VALUES[b] - PIECE_VALUES[a]);
+            return piecesArray.map(p => EMOJI_MAP[p] || '').join(' ');
+        }
+
+        function getFriendlyPieceName(code) {
+            const names = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
+            return names[code] || 'Piece';
+        }
+
+        function checkGameEndState() {
+            const emoji = THEMES[currentTheme].emoji;
+            if (game.in_checkmate()) {
+                addStar();
+                showOverlay("🎉 Checkmate!", "You won! The King is trapped!");
+                return true;
+            } else if (game.in_draw() || game.in_stalemate()) {
+                showOverlay("🤝 It's a tie!", "You both played really well. (Stalemate)");
+                return true;
+            } else if (game.in_check()) {
+                displayTutorMessage(`${emoji} Check! The enemy King is in danger!`, 'opportunity');
+            }
+            return false;
+        }
+
+        // --- NEW GAME PIPELINE ---
+        function requestNewGame() {
+            const emoji = THEMES[currentTheme].emoji;
+            displayTutorConfirmation(
+                `${emoji} Are you sure you want to start a brand new game?`,
+                'danger',
+                forceResetGame,
+                () => { displayTutorMessage(`${emoji} Okay, let's keep playing!`, 'info'); },
+                "Yes, New Game",
+                "Keep Playing"
+            );
+        }
+
+        function forceResetGame() {
+            document.getElementById('end-overlay').style.display = 'none';
+            game.reset();
+            board.start();
+            pendingMove = null;
+            tapSourceSquare = null;
+            isComputerThinking = false;
+            movesWithoutTactics = 0;
+            removeHighlights();
+            updateStatus();
+            greetPlayer();
+        }
+
+        // --- PUZZLE ENGINE ---
+        function toggleMode() {
+            isPuzzleMode = !isPuzzleMode;
+            const btn = document.getElementById('toggle-mode-btn');
+            const puzzlePanel = document.getElementById('puzzle-panel');
+            
+            if (isPuzzleMode) {
+                btn.textContent = "Play Standard Game";
+                puzzlePanel.style.display = 'block';
+                document.getElementById('computer-info').style.display = 'none';
+                loadPuzzle(0);
+            } else {
+                btn.textContent = "Play Puzzles";
+                puzzlePanel.style.display = 'none';
+                document.getElementById('computer-info').style.display = 'flex';
+                forceResetGame();
+            }
+        }
+
+        function loadPuzzle(index) {
+            currentPuzzleIndex = index % PUZZLES.length;
+            const puzzle = PUZZLES[currentPuzzleIndex];
+            game.load(puzzle.fen);
+            board.position(game.fen());
+            document.getElementById('puzzle-goal').textContent = puzzle.goal;
+            const emoji = THEMES[currentTheme].emoji;
+            displayTutorMessage(`${emoji} Put your thinking cap on! Solve the puzzle to earn a star.`, 'info');
+        }
+
+        function providePuzzleHint() {
+            const hintSquare = PUZZLES[currentPuzzleIndex].hint;
+            const squareEl = document.querySelector(`.square-${hintSquare}`);
+            if (squareEl) {
+                squareEl.classList.add('flash-square');
+                setTimeout(() => squareEl.classList.remove('flash-square'), 600);
+            }
+            const emoji = THEMES[currentTheme].emoji;
+            displayTutorMessage(`${emoji} Try moving the piece on the flashing square!`, 'info');
+        }
+
+        function handlePuzzleSuccess(msg) {
+            const emoji = THEMES[currentTheme].emoji;
+            displayTutorMessage(`${emoji} ${msg}`, 'opportunity');
+            triggerConfetti();
+            addStar();
+            
+            setTimeout(() => {
+                loadPuzzle(currentPuzzleIndex + 1);
+            }, 3000);
+        }
+
+        // --- REWARDS & OVERLAYS ---
+        function addStar() {
+            stars++;
+            document.getElementById('stars-display').textContent = `🌟 ${stars}`;
+            const mascot = document.getElementById('mascot-svg');
+            mascot.classList.add('owl-bounce');
+            setTimeout(() => mascot.classList.remove('owl-bounce'), 1500);
+        }
+
+        function triggerConfetti() {
+            for(let i=0; i<30; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = ['#F4A261', '#2A9D8F', '#E76F51', '#F8EDEB', '#F72585', '#7209B7'][Math.floor(Math.random()*6)];
+                conf.style.animationDuration = (Math.random() * 2 + 1) + 's';
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 3000);
+            }
+        }
+
+        function showOverlay(title, msg) {
+            document.getElementById('end-title').textContent = title;
+            document.getElementById('end-message').textContent = msg;
+            document.getElementById('end-overlay').style.display = 'flex';
+        }
+    </script>
+</body>
+</html>
